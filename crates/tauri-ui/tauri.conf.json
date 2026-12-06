@@ -10,20 +10,7 @@
     "beforeBuildCommand": "npm --prefix ../../ui run build"
   },
   "app": {
-    "windows": [
-      {
-        "label": "main",
-        "title": "MikeDownloader",
-        "width": 1180,
-        "height": 760,
-        "minWidth": 520,
-        "minHeight": 520,
-        "center": true,
-        "visible": true,
-        "resizable": true,
-        "decorations": true
-      }
-    ],
+    "windows": [],
     "security": { "csp": null }
   },
   "bundle": {
