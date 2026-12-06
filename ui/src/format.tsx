@@ -1,4 +1,4 @@
-import { Archive, Download as Dl, File, FileText, Film, Image, Music, Package } from "lucide-react";
+import { Archive, Download as Dl, File, FileText, Film, Image, Magnet, Music, Package } from "lucide-react";
 import type { Category } from "./types";
 
 export function bytes(n: number | null | undefined): string {
@@ -37,6 +37,7 @@ export const CATEGORIES: { id: Category; label: string; color: string }[] = [
   { id: "document", label: "Documentos", color: "#60a5fa" },
   { id: "archive", label: "Compactados", color: "#fbbf24" },
   { id: "program", label: "Programas", color: "#fb923c" },
+  { id: "torrent", label: "Torrents", color: "#2dd4bf" },
   { id: "other", label: "Outros", color: "#94a3b8" },
 ];
 
@@ -51,6 +52,7 @@ export function CatIcon({ cat, size = 20 }: { cat: Category; size?: number }) {
     case "document": return <FileText {...p} />;
     case "archive": return <Archive {...p} />;
     case "program": return <Package {...p} />;
+    case "torrent": return <Magnet {...p} />;
     default: return <File {...p} />;
   }
 }

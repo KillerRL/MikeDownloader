@@ -47,6 +47,7 @@ export function DownloadCard({ d, selected, onSelect, compact }: { d: DownloadRe
           <div className="flex items-center gap-2">
             <div className="truncate font-medium" title={d.filename}>{d.filename}</div>
             <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ color: st.c, background: `color-mix(in srgb, ${st.c} 14%, transparent)` }}>{st.t}</span>
+            {d.kind !== "http" && <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[11px] text-muted">{d.kind === "torrent" ? "Torrent" : "yt-dlp"}</span>}
           </div>
           <div className="truncate text-xs text-muted">{host(d.url)} · {ago(d.createdAt)}</div>
         </div>
@@ -79,7 +80,9 @@ export function DownloadCard({ d, selected, onSelect, compact }: { d: DownloadRe
       <div className="num mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
         <span className="font-medium text-fg">{p.toFixed(p >= 100 ? 0 : 1)}%</span>
         <span>{bytes(d.downloadedBytes)} / {bytes(d.totalBytes)}</span>
-        {active && <><span style={{ color: "var(--accent)" }}>{speed(d.speedBps)}</span><span>ETA {eta(d.etaSecs)}</span><span>{d.activeConnections}/{d.connections} conexões</span></>}
+        {active && d.kind === "http" && <><span style={{ color: "var(--accent)" }}>{speed(d.speedBps)}</span><span>ETA {eta(d.etaSecs)}</span><span>{d.activeConnections}/{d.connections} conexões</span></>}
+        {active && d.kind === "video" && <><span style={{ color: "var(--accent)" }}>{speed(d.speedBps)}</span><span>ETA {eta(d.etaSecs)}</span></>}
+        {active && d.kind === "torrent" && <><span style={{ color: "var(--accent)" }}>↓ {speed(d.speedBps)}</span><span>↑ {speed(d.uploadBps)}</span><span>ETA {eta(d.etaSecs)}</span><span>{d.peersLive} peers</span></>}
         {d.status === "error" && <span className="text-err">{d.error}</span>}
       </div>
     </div>

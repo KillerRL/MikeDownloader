@@ -50,36 +50,103 @@ fn add_download(
 }
 
 #[tauri::command]
-fn pause_download(app: State<App>, id: String) {
-    app.mgr.pause(&id);
+async fn pause_download(app: State<'_, App>, id: String) -> Result<(), String> {
+    app.mgr.pause(&id).await;
     app.touch();
+    Ok(())
 }
 
 #[tauri::command]
-fn resume_download(app: State<App>, id: String) -> Result<(), String> {
-    let r = app.mgr.resume(&id);
+async fn resume_download(app: State<'_, App>, id: String) -> Result<(), String> {
+    let r = app.mgr.resume(&id).await;
     app.touch();
     r
 }
 
 #[tauri::command]
-fn remove_download(app: State<App>, id: String, delete_file: bool) {
-    app.mgr.remove(&id, delete_file);
+async fn remove_download(app: State<'_, App>, id: String, delete_file: bool) -> Result<(), String> {
+    app.mgr.remove(&id, delete_file).await;
     app.touch();
+    Ok(())
 }
 
 #[tauri::command]
-fn pause_all(app: State<App>) {
-    app.mgr.pause_all();
+async fn pause_all(app: State<'_, App>) -> Result<(), String> {
+    app.mgr.pause_all().await;
     app.touch();
+    Ok(())
 }
 
 #[tauri::command]
-fn resume_all(app: State<App>) {
-    app.mgr.resume_all();
+async fn resume_all(app: State<'_, App>) -> Result<(), String> {
+    app.mgr.resume_all().await;
     app.touch();
+    Ok(())
 }
 
+#[tauri::command]
+async fn pick_torrent_file() -> Option<String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        mdm_filedialog::FileDialog::new()
+            .set_title("Open .torrent")
+            .add_filter("Torrent", &["torrent"])
+            .pick_file()
+            .map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+#[tauri::command]
+async fn probe_torrent(app: State<'_, App>, source: String) -> Result<manager::TorrentProbeOut, String> {
+    app.mgr.probe_torrent(&source).await
+}
+
+#[tauri::command]
+async fn add_torrent(
+    app: State<'_, App>,
+    info_hash: String,
+    save_dir: String,
+    files: Option<Vec<usize>>,
+    start_now: bool,
+) -> Result<Record, String> {
+    let r = app.mgr.add_torrent(&info_hash, &save_dir, files, start_now).await;
+    app.touch();
+    r
+}
+
+#[tauri::command]
+fn get_helpers_status(app: State<App>) -> manager::HelpersStatus {
+    app.mgr.helpers_status()
+}
+
+#[tauri::command]
+async fn install_helpers(app: State<'_, App>) -> Result<manager::HelpersStatus, String> {
+    app.mgr.install_helpers().await
+}
+
+#[tauri::command]
+async fn probe_video(app: State<'_, App>, url: String) -> Result<manager::VideoProbeOut, String> {
+    app.mgr.probe_video(&url).await
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn add_video(
+    app: State<App>,
+    url: String,
+    title: String,
+    selector: String,
+    ext: String,
+    save_dir: String,
+    expected_size: Option<u64>,
+    start_now: bool,
+) -> Result<Record, String> {
+    let r = app.mgr.add_video(&url, &title, &selector, &ext, &save_dir, expected_size, start_now);
+    app.touch();
+    r
+}
 #[tauri::command]
 fn clear_completed(app: State<App>) {
     app.mgr.clear_completed();
@@ -165,7 +232,14 @@ fn main() {
             get_settings,
             update_settings,
             open_path,
-            pick_folder
+            pick_folder,
+            pick_torrent_file,
+            probe_torrent,
+            add_torrent,
+            get_helpers_status,
+            install_helpers,
+            probe_video,
+            add_video
         ])
         .run(tauri::generate_context!())
         .expect("error while running MikeDownloader");

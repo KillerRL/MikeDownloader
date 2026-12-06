@@ -1,5 +1,6 @@
 export type Status = "queued" | "downloading" | "paused" | "completed" | "error";
-export type Category = "video" | "audio" | "image" | "document" | "archive" | "program" | "other";
+export type Kind = "http" | "torrent" | "video";
+export type Category = "torrent" | "video" | "audio" | "image" | "document" | "archive" | "program" | "other";
 
 export interface Segment { start: number; cursor: number; end: number }
 
@@ -22,6 +23,13 @@ export interface DownloadRecord {
   error: string | null;
   createdAt: number;
   completedAt: number | null;
+  kind: Kind;
+  torrentHash: string | null;
+  peersLive: number;
+  peersSeen: number;
+  uploadBps: number;
+  uploadedBytes: number;
+  videoSelector: string | null;
 }
 
 export interface Overview {
@@ -45,3 +53,9 @@ export interface ProbeOut {
   category: Category;
   webPage: boolean;
 }
+
+export interface TorrentFile { index: number; path: string; size: number }
+export interface TorrentProbe { infoHash: string; name: string; totalBytes: number; files: TorrentFile[] }
+export interface VideoChoice { label: string; selector: string; ext: string; size: number | null; approx: boolean; height: number | null; fps: number | null; codec: string | null }
+export interface VideoProbe { url: string; title: string; durationSecs: number | null; choices: VideoChoice[] }
+export interface HelpersStatus { ytdlp: string | null; ffmpeg: string | null }

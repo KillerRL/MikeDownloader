@@ -1,4 +1,4 @@
-import type { DownloadRecord, Overview, ProbeOut, Settings } from "./types";
+import type { DownloadRecord, HelpersStatus, Overview, ProbeOut, Settings, TorrentProbe, VideoProbe } from "./types";
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -16,6 +16,7 @@ const mk = (id: string, filename: string, cat: DownloadRecord["category"], total
   id, url: `https://example.com/files/${filename}`, filename, saveDir: mockSettings.downloadDir, filePath: null, category: cat, status,
   totalBytes: total, downloadedBytes: done, speedBps: 0, etaSecs: null, connections: 8, activeConnections: 0, resumable: true,
   segments: [], error: status === "error" ? "Connection reset by server" : null, createdAt: Date.now() / 1000 - 600, completedAt: status === "completed" ? Date.now() / 1000 - 60 : null,
+  kind: "http", torrentHash: null, peersLive: 0, peersSeen: 0, uploadBps: 0, uploadedBytes: 0, videoSelector: null,
 });
 function seed() {
   if (mock.list.length) return;
@@ -95,6 +96,31 @@ export const api = {
   async clearCompleted() { if (inTauri) await call("clear_completed"); else { mock.list = mock.list.filter((d) => d.status !== "completed"); emit(); } },
   async openPath(path: string, reveal: boolean) { if (inTauri) await call("open_path", { path, reveal }); },
   async pickFolder(start?: string): Promise<string | null> { return inTauri ? call("pick_folder", { start }) : null; },
+  async pickTorrentFile(): Promise<string | null> { return inTauri ? call("pick_torrent_file") : null; },
+  async probeTorrent(source: string): Promise<TorrentProbe> {
+    if (inTauri) return call("probe_torrent", { source });
+    await new Promise((r) => setTimeout(r, 700));
+    return { infoHash: "abc", name: "Sample.Torrent.Collection", totalBytes: 3.2e9, files: [
+      { index: 0, path: "movie.mkv", size: 2.9e9 }, { index: 1, path: "extras/making-of.mp4", size: 280e6 }, { index: 2, path: "readme.txt", size: 4e3 }] };
+  },
+  async addTorrent(a: { infoHash: string; saveDir: string; files: number[] | null; startNow: boolean }): Promise<void> {
+    if (inTauri) { await call("add_torrent", a); return; }
+    mock.list = [{ ...mk(String(Date.now()), "Sample.Torrent.Collection", "torrent", 3.2e9, 0, "downloading"), kind: "torrent", peersLive: 12, peersSeen: 40 }, ...mock.list]; emit();
+  },
+  async helpersStatus(): Promise<HelpersStatus> { return inTauri ? call("get_helpers_status") : { ytdlp: "2026.10.26", ffmpeg: "7.1" }; },
+  async installHelpers(): Promise<HelpersStatus> { return inTauri ? call("install_helpers") : { ytdlp: "2026.10.26", ffmpeg: "7.1" }; },
+  async probeVideo(url: string): Promise<VideoProbe> {
+    if (inTauri) return call("probe_video", { url });
+    await new Promise((r) => setTimeout(r, 700));
+    return { url, title: "Sample video", durationSecs: 754, choices: [
+      { label: "1080p · H.264", selector: "bv*[height<=1080]+ba", ext: "mp4", size: 410e6, approx: true, height: 1080, fps: 30, codec: "H.264" },
+      { label: "720p · H.264", selector: "bv*[height<=720]+ba", ext: "mp4", size: 210e6, approx: true, height: 720, fps: 30, codec: "H.264" },
+      { label: "Somente áudio", selector: "ba", ext: "m4a", size: 12e6, approx: true, height: null, fps: null, codec: null }] };
+  },
+  async addVideo(a: { url: string; title: string; selector: string; ext: string; saveDir: string; expectedSize: number | null; startNow: boolean }): Promise<void> {
+    if (inTauri) { await call("add_video", a); return; }
+    mock.list = [{ ...mk(String(Date.now()), `${a.title}.${a.ext}`, "video", a.expectedSize ?? 100e6, 0, "downloading"), kind: "video" }, ...mock.list]; emit();
+  },
   patch(id: string, status: DownloadRecord["status"]) {
     mock.list = mock.list.map((d) => (d.id === id ? { ...d, status, speedBps: 0 } : d)); emit();
   },

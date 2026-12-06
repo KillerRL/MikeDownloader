@@ -9,7 +9,7 @@ import { Sidebar, type Filter } from "./components/Sidebar";
 import { TopBar, type Sort } from "./components/TopBar";
 import type { Overview, Settings } from "./types";
 
-const URL_RE = /^(https?|ftp):\/\/\S+$/i;
+const URL_RE = /^((https?|ftp):\/\/\S+|magnet:\?\S+)$/i;
 
 export default function App() {
   const [ov, setOv] = useState<Overview>({ downloads: [], speedHistory: [], totalSpeed: 0 });

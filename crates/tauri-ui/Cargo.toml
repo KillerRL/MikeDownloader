@@ -12,12 +12,17 @@ publish.workspace = true
 name = "mikedownloader"
 path = "src/main.rs"
 
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
 mdm-engine.workspace = true
+mdm-torrent.workspace = true
+mdm-tools.workspace = true
 mdm-filedialog = { path = "../filedialog" }
 tokio.workspace = true
 serde.workspace = true

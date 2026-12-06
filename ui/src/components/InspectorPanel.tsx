@@ -34,7 +34,12 @@ export function InspectorPanel({ d, onClose }: { d: DownloadRecord; onClose: () 
         <Row k="Baixado" v={`${bytes(d.downloadedBytes)} / ${bytes(d.totalBytes)}`} />
         <Row k="Velocidade" v={d.status === "downloading" ? speed(d.speedBps) : "—"} />
         <Row k="Tempo restante" v={eta(d.etaSecs)} />
-        <Row k="Conexões" v={`${d.activeConnections} ativas / ${d.connections}`} />
+        <Row k="Conexões" v={d.kind === "http" ? `${d.activeConnections} ativas / ${d.connections}` : "—"} />
+        {d.kind === "torrent" && <>
+          <Row k="Peers" v={`${d.peersLive} ativos / ${d.peersSeen} vistos`} />
+          <Row k="Upload" v={`${speed(d.uploadBps)} · ${bytes(d.uploadedBytes)} enviados`} />
+        </>}
+        <Row k="Tipo" v={d.kind === "torrent" ? "Torrent" : d.kind === "video" ? "Vídeo (yt-dlp)" : "HTTP / FTP"} />
         <Row k="Retomável" v={d.resumable == null ? "—" : d.resumable ? "Sim" : "Não"} />
         <Row k="Link" v={d.url} />
         <Row k="Arquivo" v={d.filePath ?? d.saveDir} />

@@ -1,12 +1,17 @@
-import { FolderOpen } from "lucide-react";
-import { useState } from "react";
+import { FolderOpen, Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { api } from "../api";
-import type { Settings } from "../types";
+import type { HelpersStatus, Settings } from "../types";
 import { Label, Modal } from "./Modal";
 
 export function SettingsModal({ settings, onSave, onClose }: { settings: Settings; onSave: (s: Settings) => void; onClose: () => void }) {
   const [s, setS] = useState(settings);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((o) => ({ ...o, [k]: v }));
+  const [h, setH] = useState<HelpersStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [herr, setHerr] = useState("");
+  useEffect(() => { api.helpersStatus().then(setH); }, []);
+  const install = async () => { setBusy(true); setHerr(""); try { setH(await api.installHelpers()); } catch (e) { setHerr(String(e)); } setBusy(false); };
   return (
     <Modal title="Configurações" onClose={onClose}
       footer={<><button className="btn" onClick={onClose}>Cancelar</button><button className="btn btn-primary" onClick={() => { onSave(s); onClose(); }}>Salvar</button></>}>
@@ -32,6 +37,16 @@ export function SettingsModal({ settings, onSave, onClose }: { settings: Setting
             {t === "dark" ? "Escuro" : t === "light" ? "Claro" : "Sistema"}
           </button>
         ))}
+      </div>
+
+      <Label>Motores de vídeo</Label>
+      <div className="rounded-xl border border-line bg-bg p-3 text-sm">
+        <div className="flex justify-between"><span className="text-muted">yt-dlp</span><span className="num">{h?.ytdlp ?? "não instalado"}</span></div>
+        <div className="mt-1 flex justify-between"><span className="text-muted">ffmpeg</span><span className="num">{h?.ffmpeg ?? "não instalado"}</span></div>
+        {(!h?.ytdlp || !h?.ffmpeg) && (
+          <button className="btn mt-3" disabled={busy} onClick={install}>{busy ? <><Loader2 size={15} className="animate-spin" />Instalando…</> : "Instalar yt-dlp + ffmpeg"}</button>
+        )}
+        {herr && <div className="mt-2 text-xs text-err">{herr}</div>}
       </div>
 
       <div className="mt-6 rounded-xl border border-line bg-bg p-3 text-xs text-muted">

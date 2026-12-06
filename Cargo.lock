@@ -5805,6 +5805,8 @@ dependencies = [
  "dirs 7.0.0",
  "mdm-engine",
  "mdm-filedialog",
+ "mdm-tools",
+ "mdm-torrent",
  "open",
  "reqwest 0.13.5",
  "serde",
