@@ -200,7 +200,7 @@ mdm-labserver.workspace = true
 # The aria2 RPC's test (tests/aria2_rpc.rs): JSON over HTTP, and a WebSocket client.
 futures.workspace = true
 reqwest = { workspace = true, features = ["json"] }
-tokio-tungstenite = "0.29"
+tokio-tungstenite = "0.30"
 
 [lints]
 workspace = true
