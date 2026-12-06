@@ -4,11 +4,13 @@
 
 :root,
 [data-theme="dark"] {
-  --bg: #0b0d12;
-  --panel: #12151c;
-  --card: #171b24;
-  --hover: #1e2330;
-  --line: #242a38;
+  --bg: #18181b;
+  --panel: #202024;
+  --card: #27272c;
+  --hover: #2d2d35;
+  --line: #32323c;
+  --row-alt: #1c1c21;
+  --sel: rgba(99, 132, 255, 0.22);
   --text: #e8ebf2;
   --muted: #8b93a7;
   --accent: #6c8cff;
@@ -23,6 +25,8 @@
   --card: #ffffff;
   --hover: #eef1f8;
   --line: #e1e5ef;
+  --row-alt: #f8f9fc;
+  --sel: rgba(79, 110, 247, 0.14);
   --text: #161a26;
   --muted: #667089;
   --accent: #4f6ef7;

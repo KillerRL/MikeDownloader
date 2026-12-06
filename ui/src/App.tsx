@@ -1,12 +1,15 @@
-import { DownloadCloud } from "lucide-react";
+import { PanelRight, Sun, Moon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { AddDownloadModal } from "./components/AddDownloadModal";
-import { DownloadCard, pct } from "./components/DownloadCard";
+import { CategoryTree, type TreeFilter } from "./components/CategoryTree";
+import { DownloadTable, pct, type SortCol, type SortDir } from "./components/DownloadTable";
 import { InspectorPanel } from "./components/InspectorPanel";
+import { MenuBar, type TopMenu } from "./components/MenuBar";
 import { SettingsModal } from "./components/SettingsModal";
-import { Sidebar, type Filter } from "./components/Sidebar";
-import { TopBar, type Sort } from "./components/TopBar";
+import { Sparkline } from "./components/Sidebar";
+import { Toolbar } from "./components/Toolbar";
+import { speed } from "./format";
 import type { Overview, Settings } from "./types";
 
 const URL_RE = /^((https?|ftp):\/\/\S+|magnet:\?\S+)$/i;
@@ -14,14 +17,17 @@ const URL_RE = /^((https?|ftp):\/\/\S+|magnet:\?\S+)$/i;
 export default function App() {
   const [ov, setOv] = useState<Overview>({ downloads: [], speedHistory: [], totalSpeed: 0 });
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [filter, setFilter] = useState<Filter>({ kind: "all" });
+  const [filter, setFilter] = useState<TreeFilter>({ scope: "all" });
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<Sort>("recent");
-  const [compact, setCompact] = useState(false);
-  const [menu, setMenu] = useState(false);
+  const [sortCol, setSortCol] = useState<SortCol>("date");
+  const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [showTree, setShowTree] = useState(true);
+  const [drawer, setDrawer] = useState(false);
+  const [showInspector, setShowInspector] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [primary, setPrimary] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const search = useRef<HTMLInputElement>(null);
 
@@ -46,17 +52,58 @@ export default function App() {
   useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; }, [dark]);
 
   const notify = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(""), 3500); }, []);
-
   const save = async (s: Settings) => setSettings(await api.updateSettings(s));
   const toggleTheme = () => settings && save({ ...settings, theme: dark ? "light" : "dark" });
 
-  // Shortcuts + paste/drop of links
+  const list = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const l = ov.downloads.filter((d) => {
+      const okScope =
+        filter.scope === "all" ||
+        (filter.scope === "completed" ? d.status === "completed" : filter.scope === "queued" ? d.status === "queued" : d.status !== "completed");
+      const okCat = !("cat" in filter && filter.cat) || d.category === filter.cat;
+      const okQ = !q || d.filename.toLowerCase().includes(q) || d.url.toLowerCase().includes(q);
+      return okScope && okCat && okQ;
+    });
+    const mul = sortDir === "asc" ? 1 : -1;
+    const cmp: Record<SortCol, (a: typeof l[0], b: typeof l[0]) => number> = {
+      filename: (a, b) => a.filename.localeCompare(b.filename),
+      size: (a, b) => (a.totalBytes ?? 0) - (b.totalBytes ?? 0),
+      progress: (a, b) => pct(a) - pct(b),
+      eta: (a, b) => (a.etaSecs ?? 1e12) - (b.etaSecs ?? 1e12),
+      speed: (a, b) => a.speedBps - b.speedBps,
+      date: (a, b) => (a.completedAt ?? a.createdAt) - (b.completedAt ?? b.createdAt),
+    };
+    return [...l].sort((a, b) => cmp[sortCol](a, b) * mul);
+  }, [ov.downloads, filter, query, sortCol, sortDir]);
+
+  const onSort = (col: SortCol) => {
+    if (sortCol === col) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else { setSortCol(col); setSortDir(col === "filename" ? "asc" : "desc"); }
+  };
+
+  const startSel = () => selected.forEach((id) => api.resume(id));
+  const pauseSel = () => selected.forEach((id) => api.pause(id));
+  const deleteSel = () => {
+    selected.forEach((id) => api.remove(id, false));
+    setSelected(new Set());
+    setPrimary(null);
+  };
+
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      const t = (e.target as HTMLElement)?.tagName;
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === "n") { e.preventDefault(); setAdding(""); }
       else if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); search.current?.focus(); }
-      else if (e.key === "Escape") setSelected(null);
+      else if (mod && e.key.toLowerCase() === "a" && t !== "INPUT" && t !== "TEXTAREA") {
+        e.preventDefault();
+        setSelected(new Set(list.map((d) => d.id)));
+      } else if (e.key === "Delete" && t !== "INPUT" && t !== "TEXTAREA" && selected.size > 0) {
+        deleteSel();
+      } else if (e.key === "Escape") {
+        setShowInspector(false);
+      }
     };
     const paste = (e: ClipboardEvent) => {
       const t = (e.target as HTMLElement)?.tagName;
@@ -80,54 +127,126 @@ export default function App() {
       window.removeEventListener("dragover", over);
       window.removeEventListener("drop", drop);
     };
-  }, []);
+  }, [list, selected]);
 
-  const list = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const l = ov.downloads.filter((d) =>
-      (filter.kind === "all" || (filter.kind === "status" ? d.status === filter.v : d.category === filter.v)) &&
-      (!q || d.filename.toLowerCase().includes(q) || d.url.toLowerCase().includes(q)));
-    const cmp: Record<Sort, (a: typeof l[0], b: typeof l[0]) => number> = {
-      recent: (a, b) => b.createdAt - a.createdAt,
-      name: (a, b) => a.filename.localeCompare(b.filename),
-      size: (a, b) => (b.totalBytes ?? 0) - (a.totalBytes ?? 0),
-      progress: (a, b) => pct(b) - pct(a),
-    };
-    return [...l].sort(cmp[sort]);
-  }, [ov.downloads, filter, query, sort]);
+  const selRec = ov.downloads.find((d) => d.id === primary) ?? null;
+  const activeCount = ov.downloads.filter((d) => d.status === "downloading").length;
+  const hasCompleted = ov.downloads.some((d) => d.status === "completed");
 
-  const sel = ov.downloads.find((d) => d.id === selected) ?? null;
+  const menus: TopMenu[] = [
+    {
+      label: "Tarefas",
+      items: [
+        { label: "Novo download…", shortcut: "Ctrl+N", onClick: () => setAdding("") },
+        { label: "Abrir arquivo .torrent…", onClick: async () => { const p = await api.pickTorrentFile(); if (p) setAdding(p); } },
+        { sep: true },
+        { label: "Opções…", onClick: () => setShowSettings(true) },
+      ],
+    },
+    {
+      label: "Arquivo",
+      items: [
+        { label: "Abrir arquivo", disabled: !selRec?.filePath, onClick: () => selRec?.filePath && api.openPath(selRec.filePath, false) },
+        { label: "Abrir pasta", disabled: !selRec?.filePath, onClick: () => selRec?.filePath && api.openPath(selRec.filePath, true) },
+        { label: "Copiar link", disabled: !selRec, onClick: () => selRec && navigator.clipboard?.writeText(selRec.url) },
+        { sep: true },
+        { label: "Excluir selecionados", shortcut: "Del", disabled: selected.size === 0, onClick: deleteSel },
+      ],
+    },
+    {
+      label: "Downloads",
+      items: [
+        { label: "Iniciar selecionados", disabled: selected.size === 0, onClick: startSel },
+        { label: "Pausar selecionados", disabled: selected.size === 0, onClick: pauseSel },
+        { sep: true },
+        { label: "Iniciar fila", onClick: () => api.resumeAll() },
+        { label: "Parar tudo", onClick: () => api.pauseAll() },
+        { label: "Limpar concluídos", disabled: !hasCompleted, onClick: () => api.clearCompleted() },
+      ],
+    },
+    {
+      label: "Visualizar",
+      items: [
+        { label: showTree ? "Ocultar Categorias" : "Mostrar Categorias", onClick: () => setShowTree((v) => !v) },
+        { label: showInspector ? "Ocultar Detalhes" : "Mostrar Detalhes", onClick: () => setShowInspector((v) => !v) },
+        { sep: true },
+        { label: dark ? "Tema Claro" : "Tema Escuro", onClick: toggleTheme },
+      ],
+    },
+    {
+      label: "Ajuda",
+      items: [{ label: "Sobre MikeDownloader (GPL-3.0)…", onClick: () => setShowSettings(true) }],
+    },
+  ];
 
   return (
-    <div className="flex h-full">
-      <Sidebar downloads={ov.downloads} filter={filter} setFilter={setFilter} history={ov.speedHistory} total={ov.totalSpeed} open={menu} close={() => setMenu(false)} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar ref={search} query={query} setQuery={setQuery} sort={sort} setSort={setSort}
-          onAdd={() => setAdding("")} onSettings={() => setShowSettings(true)} onMenu={() => setMenu(true)}
-          dark={dark} toggleTheme={toggleTheme} compact={compact} toggleCompact={() => setCompact((c) => !c)} />
-        <div className="flex min-h-0 flex-1">
-          <main className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-5">
-            {list.length === 0 ? (
-              <div className="anim-fade grid h-full place-items-center text-center">
-                <div>
-                  <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-card text-muted"><DownloadCloud size={30} /></div>
-                  <div className="text-lg font-semibold">{ov.downloads.length ? "Nada encontrado" : "Nenhum download ainda"}</div>
-                  <p className="mt-1 text-muted">Cole um link (Ctrl+V), arraste-o aqui ou clique em “Novo download”.</p>
-                </div>
-              </div>
-            ) : (
-              <div className={`mx-auto grid max-w-4xl ${compact ? "gap-2" : "gap-3"}`}>
-                {list.map((d) => <DownloadCard key={d.id} d={d} compact={compact} selected={d.id === selected} onSelect={() => setSelected(d.id === selected ? null : d.id)} />)}
-              </div>
-            )}
-          </main>
-          {sel && <InspectorPanel d={sel} onClose={() => setSelected(null)} />}
-        </div>
+    <div className="flex h-full flex-col bg-bg text-fg">
+      <MenuBar menus={menus} />
+      <Toolbar
+        ref={search}
+        hasSelection={selected.size > 0}
+        hasCompleted={hasCompleted}
+        query={query}
+        setQuery={setQuery}
+        onAdd={() => setAdding("")}
+        onStartSel={startSel}
+        onPauseSel={pauseSel}
+        onPauseAll={() => api.pauseAll()}
+        onDeleteSel={deleteSel}
+        onClearCompleted={() => api.clearCompleted()}
+        onStartQueue={() => api.resumeAll()}
+        onStopQueue={() => api.pauseAll()}
+        onSettings={() => setShowSettings(true)}
+        onToggleTree={() => setDrawer((v) => !v)}
+      />
+
+      <div className="flex min-h-0 flex-1">
+        <CategoryTree
+          downloads={ov.downloads}
+          filter={filter}
+          setFilter={setFilter}
+          visible={showTree}
+          openDrawer={drawer}
+          onClose={() => { setDrawer(false); if (!drawer && window.innerWidth >= 768) setShowTree(false); }}
+        />
+        <DownloadTable
+          downloads={list}
+          totalCount={ov.downloads.length}
+          selected={selected}
+          onSelect={(ids, p) => { setSelected(ids); setPrimary(p); }}
+          onInspect={(id) => { setPrimary(id); setShowInspector(true); }}
+          sortCol={sortCol}
+          sortDir={sortDir}
+          onSort={onSort}
+        />
+        {showInspector && selRec && <InspectorPanel d={selRec} onClose={() => setShowInspector(false)} />}
       </div>
+
+      <footer className="flex items-center justify-between gap-4 border-t border-line bg-panel px-3 py-1 text-[11px] text-muted">
+        <div className="num flex items-center gap-3">
+          <span>{list.length} {list.length === 1 ? "item" : "itens"}</span>
+          {selected.size > 0 && <span>{selected.size} selecionado(s)</span>}
+          {activeCount > 0 && <span style={{ color: "var(--accent)" }}>{activeCount} ativo(s)</span>}
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="hidden w-28 sm:block"><Sparkline data={ov.speedHistory} height={18} /></div>
+          <span className="num font-medium text-fg">↓ {speed(ov.totalSpeed)}</span>
+          <button className="rounded p-0.5 hover:bg-hover hover:text-fg" title="Tema" onClick={toggleTheme}>
+            {dark ? <Sun size={13} /> : <Moon size={13} />}
+          </button>
+          <button
+            className={`rounded p-0.5 hover:bg-hover ${showInspector ? "text-accent" : "hover:text-fg"}`}
+            title="Painel de detalhes"
+            onClick={() => setShowInspector((v) => !v)}
+          >
+            <PanelRight size={13} />
+          </button>
+        </div>
+      </footer>
 
       {adding !== null && settings && <AddDownloadModal initialUrl={adding} settings={settings} onClose={() => setAdding(null)} onError={notify} />}
       {showSettings && settings && <SettingsModal settings={settings} onSave={save} onClose={() => setShowSettings(false)} />}
-      {toast && <div className="anim-pop fixed bottom-4 left-1/2 z-[60] -translate-x-1/2 rounded-xl border border-line bg-card px-4 py-2 text-sm shadow-xl">{toast}</div>}
+      {toast && <div className="anim-pop fixed bottom-8 left-1/2 z-[60] -translate-x-1/2 rounded-lg border border-line bg-card px-4 py-2 text-xs shadow-xl">{toast}</div>}
     </div>
   );
 }

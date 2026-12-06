@@ -6,7 +6,15 @@ export function bytes(n: number | null | undefined): string {
   const u = ["B", "KB", "MB", "GB", "TB"];
   let i = 0, v = n;
   while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
-  return `${v >= 100 || i === 0 ? v.toFixed(0) : v.toFixed(1)} ${u[i]}`;
+  const num = i === 0 ? v.toFixed(0) : v.toFixed(2).replace(".", ",");
+  return `${num} ${u[i]}`;
+}
+
+export function formatDate(ts: number): string {
+  if (!ts) return "—";
+  const d = new Date(ts * 1000);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
 export const speed = (n: number) => `${bytes(n)}/s`;

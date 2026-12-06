@@ -1,0 +1,3 @@
+[mikedownloader] setup windows: ["main"]
+[mikedownloader] hwnd=Err(RawHandleError(Unavailable)) visible=Err(Runtime(FailedToReceiveMessage)) pos=Err(Runtime(FailedToReceiveMessage)) size=Err(Runtime(FailedToReceiveMessage))
+[mikedownloader] show=Ok(()) focus=Ok(())
