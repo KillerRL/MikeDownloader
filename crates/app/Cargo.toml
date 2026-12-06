@@ -118,7 +118,7 @@ windows-future = { version = "0.3.2", default-features = false, features = ["std
 
 # The notification-area icon and its menu (tray.rs); Android has none (tray/none.rs).
 [target.'cfg(not(any(target_os = "linux", target_os = "android")))'.dependencies]
-tray-icon = "0.26.1"
+tray-icon = "0.27.0"
 # Windows and macOS: the system's font for a script MDM's font lists don't name (theme.rs,
 # #1125). Linux asks fontconfig for any script already (`fc-match :charset=`).
 egui_system_font_provider.workspace = true
