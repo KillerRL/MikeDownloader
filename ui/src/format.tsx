@@ -1,0 +1,58 @@
+import { Archive, Download as Dl, File, FileText, Film, Image, Music, Package } from "lucide-react";
+import type { Category } from "./types";
+
+export function bytes(n: number | null | undefined): string {
+  if (n == null) return "—";
+  const u = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0, v = n;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return `${v >= 100 || i === 0 ? v.toFixed(0) : v.toFixed(1)} ${u[i]}`;
+}
+
+export const speed = (n: number) => `${bytes(n)}/s`;
+
+export function eta(s: number | null | undefined): string {
+  if (s == null) return "—";
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`;
+  return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+}
+
+export function ago(ts: number): string {
+  const d = Date.now() / 1000 - ts;
+  if (d < 60) return "agora";
+  if (d < 3600) return `${Math.floor(d / 60)} min`;
+  if (d < 86400) return `${Math.floor(d / 3600)} h`;
+  return `${Math.floor(d / 86400)} d`;
+}
+
+export function host(url: string): string {
+  try { return new URL(url).host; } catch { return url; }
+}
+
+export const CATEGORIES: { id: Category; label: string; color: string }[] = [
+  { id: "video", label: "Vídeos", color: "#f472b6" },
+  { id: "audio", label: "Áudio", color: "#a78bfa" },
+  { id: "image", label: "Imagens", color: "#34d399" },
+  { id: "document", label: "Documentos", color: "#60a5fa" },
+  { id: "archive", label: "Compactados", color: "#fbbf24" },
+  { id: "program", label: "Programas", color: "#fb923c" },
+  { id: "other", label: "Outros", color: "#94a3b8" },
+];
+
+export const catColor = (c: Category) => CATEGORIES.find((x) => x.id === c)?.color ?? "#94a3b8";
+
+export function CatIcon({ cat, size = 20 }: { cat: Category; size?: number }) {
+  const p = { size, color: catColor(cat) };
+  switch (cat) {
+    case "video": return <Film {...p} />;
+    case "audio": return <Music {...p} />;
+    case "image": return <Image {...p} />;
+    case "document": return <FileText {...p} />;
+    case "archive": return <Archive {...p} />;
+    case "program": return <Package {...p} />;
+    default: return <File {...p} />;
+  }
+}
+
+export const LogoIcon = Dl;
