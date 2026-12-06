@@ -30,7 +30,7 @@ url.workspace = true
 reqwest = { workspace = true, features = ["json"] }
 tokio = { workspace = true }
 # A WebSocket client for the server's tests (axum's WebSocket is the same crate's server side).
-tokio-tungstenite = "0.29"
+tokio-tungstenite = "0.30"
 
 [lints]
 workspace = true
