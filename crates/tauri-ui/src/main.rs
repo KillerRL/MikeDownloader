@@ -163,6 +163,45 @@ async fn add_video(
     r
 }
 #[tauri::command]
+fn set_download_speed_limit(handle: tauri::AppHandle, app: State<App>, id: String, limit_kb: u64) {
+    app.mgr.set_download_speed_limit(&id, limit_kb);
+    app.touch();
+    let _ = handle.emit("downloads:state", app.mgr.overview());
+}
+
+#[tauri::command]
+async fn open_progress_window(
+    handle: tauri::AppHandle,
+    id: String,
+    title: Option<String>,
+) -> Result<(), String> {
+    let safe: String = id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' })
+        .collect();
+    let label = format!("progress-{safe}");
+    if let Some(w) = handle.get_webview_window(&label) {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    tauri::WebviewWindowBuilder::new(
+        &handle,
+        &label,
+        tauri::WebviewUrl::App(format!("index.html?progress={id}").into()),
+    )
+    .title(title.unwrap_or_else(|| "Status do download".into()))
+    .inner_size(540.0, 445.0)
+    .min_inner_size(460.0, 260.0)
+    .resizable(true)
+    .center()
+    .build()
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
 fn clear_completed(app: State<App>) {
     app.mgr.clear_completed();
     app.touch();
@@ -263,7 +302,9 @@ fn main() {
             get_helpers_status,
             install_helpers,
             probe_video,
-            add_video
+            add_video,
+            set_download_speed_limit,
+            open_progress_window
         ])
         .run(tauri::generate_context!())
         .expect("error while running MikeDownloader");

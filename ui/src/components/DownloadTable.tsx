@@ -124,7 +124,7 @@ export function DownloadTable({
                 onClick={(e) => clickRow(e, d.id)}
                 onDoubleClick={() => {
                   if (d.status === "completed" && d.filePath) api.openPath(d.filePath, false);
-                  else onInspect(d.id);
+                  else api.openProgressWindow(d.id, d.filename);
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault();
@@ -212,6 +212,7 @@ export function DownloadTable({
             </>
           )}
           <CtxItem label="Copiar link" onClick={() => { navigator.clipboard?.writeText(ctx.d.url); setCtx(null); }} />
+          <CtxItem label="Janela de progresso" onClick={() => { api.openProgressWindow(ctx.d.id, ctx.d.filename); setCtx(null); }} />
           <CtxItem label="Detalhes / Segmentos" onClick={() => { onInspect(ctx.d.id); setCtx(null); }} />
           <div className="my-1 border-t border-line" />
           <CtxItem label="Excluir da lista" danger onClick={() => { api.remove(ctx.d.id, false); setCtx(null); }} />

@@ -1,6 +1,6 @@
 //! Download list, settings and persistence on top of `mdm-engine`, `mdm-torrent` and `mdm-tools`.
 
-use mdm_engine::download::{Destination, Download, Options, Request, State};
+use mdm_engine::download::{ConnStatus, Destination, Download, Options, Request, State};
 use mdm_torrent::{Config as TorrentConfig, Phase, Source, Torrents};
 use mdm_tools::video::{self as video_mod, VideoJob};
 use serde::{Deserialize, Serialize};
@@ -39,6 +39,15 @@ pub struct Segment {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnInfo {
+    pub id: u32,
+    pub downloaded: u64,
+    pub speed: u64,
+    pub status: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Record {
     pub id: String,
@@ -67,6 +76,8 @@ pub struct Record {
     pub uploaded_bytes: u64,
     pub video_selector: Option<String>,
     pub description: String,
+    pub conns: Vec<ConnInfo>,
+    pub speed_limit_kb: u64,
 }
 
 impl Default for Record {
@@ -98,6 +109,8 @@ impl Default for Record {
             uploaded_bytes: 0,
             video_selector: None,
             description: String::new(),
+            conns: Vec::new(),
+            speed_limit_kb: 0,
         }
     }
 }
@@ -776,6 +789,18 @@ impl Manager {
         self.save();
     }
 
+    pub fn set_download_speed_limit(&self, id: &str, limit_kb: u64) {
+        self.update(id, |r| r.speed_limit_kb = limit_kb);
+        let limit = (limit_kb > 0).then(|| limit_kb * 1024);
+        if let Some(dl) = self.active.lock().unwrap().get(id) {
+            dl.set_speed_limit(limit);
+        }
+        if let Some(j) = self.videos.lock().unwrap().get(id) {
+            j.set_speed_limit(limit);
+        }
+        self.save();
+    }
+
     pub fn clear_completed(&self) {
         self.data.lock().unwrap().downloads.retain(|r| r.status != Status::Completed);
         self.save();
@@ -818,6 +843,19 @@ impl Manager {
                     }
                 }
                 r.segments = snap.segments.iter().map(|s| Segment { start: s.start, cursor: s.cursor, end: s.end }).collect();
+                r.conns = snap.connections.iter().enumerate().map(|(i, c)| ConnInfo {
+                    id: (i + 1) as u32,
+                    downloaded: c.downloaded,
+                    speed: c.speed,
+                    status: match &c.status {
+                        ConnStatus::Connecting => "Conectando...".into(),
+                        ConnStatus::Receiving => "Recebendo dados...".into(),
+                        ConnStatus::Retrying(_) => "Tentando novamente...".into(),
+                        ConnStatus::Finished => "Concluído".into(),
+                        ConnStatus::Failed(_) => "Falhou".into(),
+                        ConnStatus::Retired { .. } => "Encerrada".into(),
+                    },
+                }).collect();
                 r.active_connections = snap.connections.iter().filter(|c| c.speed > 0).count() as u32;
                 match snap.state {
                     State::Done => {

@@ -3,6 +3,7 @@ export type Kind = "http" | "torrent" | "video";
 export type Category = "torrent" | "video" | "audio" | "image" | "document" | "archive" | "program" | "other";
 
 export interface Segment { start: number; cursor: number; end: number }
+export interface ConnInfo { id: number; downloaded: number; speed: number; status: string }
 
 export interface DownloadRecord {
   id: string;
@@ -31,6 +32,8 @@ export interface DownloadRecord {
   uploadedBytes: number;
   videoSelector: string | null;
   description: string;
+  conns: ConnInfo[];
+  speedLimitKb: number;
 }
 
 export interface Overview {
