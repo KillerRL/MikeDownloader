@@ -36,8 +36,9 @@ async fn probe_url(url: String) -> Result<ProbeOut, String> {
 }
 
 #[tauri::command]
-fn add_download(
-    app: State<App>,
+async fn add_download(
+    handle: tauri::AppHandle,
+    app: State<'_, App>,
     url: String,
     filename: String,
     save_dir: String,
@@ -46,6 +47,7 @@ fn add_download(
 ) -> Result<Record, String> {
     let r = app.mgr.add(&url, &filename, &save_dir, connections, start_now);
     app.touch();
+    let _ = handle.emit("downloads:state", app.mgr.overview());
     r
 }
 
@@ -133,8 +135,9 @@ async fn probe_video(app: State<'_, App>, url: String) -> Result<manager::VideoP
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-fn add_video(
-    app: State<App>,
+async fn add_video(
+    handle: tauri::AppHandle,
+    app: State<'_, App>,
     url: String,
     title: String,
     selector: String,
@@ -145,6 +148,7 @@ fn add_video(
 ) -> Result<Record, String> {
     let r = app.mgr.add_video(&url, &title, &selector, &ext, &save_dir, expected_size, start_now);
     app.touch();
+    let _ = handle.emit("downloads:state", app.mgr.overview());
     r
 }
 #[tauri::command]

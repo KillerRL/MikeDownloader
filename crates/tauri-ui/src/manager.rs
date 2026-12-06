@@ -1011,4 +1011,23 @@ mod tests {
         m.remove(&r.id, false).await;
         assert!(m.overview().downloads.is_empty());
     }
+
+    #[tokio::test]
+    async fn add_started_spawns_without_panic() {
+        let dir = tempfile::tempdir().unwrap();
+        let m = Manager::load(dir.path());
+        let r = m
+            .add(
+                "https://example.com/test.bin",
+                "test.bin",
+                &dir.path().to_string_lossy(),
+                4,
+                true,
+            )
+            .unwrap();
+        assert_eq!(r.status, Status::Downloading);
+        assert!(m.has_active());
+        m.pause(&r.id).await;
+        m.remove(&r.id, false).await;
+    }
 }
