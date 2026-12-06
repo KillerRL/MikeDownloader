@@ -192,8 +192,8 @@ async fn open_progress_window(
         tauri::WebviewUrl::App(format!("index.html?progress={id}").into()),
     )
     .title(title.unwrap_or_else(|| "Status do download".into()))
-    .inner_size(540.0, 445.0)
-    .min_inner_size(460.0, 260.0)
+    .inner_size(540.0, 465.0)
+    .min_inner_size(460.0, 220.0)
     .resizable(true)
     .center()
     .build()

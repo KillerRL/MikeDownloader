@@ -16,10 +16,10 @@ function detect(s: string): Mode {
   return "http";
 }
 
-export function AddDownloadModal({ initialUrl, settings, onClose, onError }: {
-  initialUrl: string; settings: Settings; onClose: () => void; onError: (m: string) => void;
+export function AddDownloadModal({ initialUrl, initialMode, settings, onClose, onError }: {
+  initialUrl: string; initialMode?: Mode; settings: Settings; onClose: () => void; onError: (m: string) => void;
 }) {
-  const [mode, setMode] = useState<Mode>(initialUrl ? detect(initialUrl) : "http");
+  const [mode, setMode] = useState<Mode>(initialMode ?? (initialUrl ? detect(initialUrl) : "http"));
   const [url, setUrl] = useState(initialUrl);
   const [name, setName] = useState("");
   const [dir, setDir] = useState(settings.downloadDir);

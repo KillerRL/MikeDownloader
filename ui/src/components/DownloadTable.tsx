@@ -19,6 +19,7 @@ export function DownloadTable({
   selected,
   onSelect,
   onInspect,
+  onRedownload,
   sortCol,
   sortDir,
   onSort,
@@ -28,6 +29,7 @@ export function DownloadTable({
   selected: Set<string>;
   onSelect: (ids: Set<string>, primary: string | null) => void;
   onInspect: (id: string) => void;
+  onRedownload: (d: DownloadRecord) => void;
   sortCol: SortCol;
   sortDir: SortDir;
   onSort: (c: SortCol) => void;
@@ -213,6 +215,7 @@ export function DownloadTable({
           )}
           <CtxItem label="Copiar link" onClick={() => { navigator.clipboard?.writeText(ctx.d.url); setCtx(null); }} />
           <CtxItem label="Janela de progresso" onClick={() => { api.openProgressWindow(ctx.d.id, ctx.d.filename); setCtx(null); }} />
+          <CtxItem label="Baixar novamente" onClick={() => { onRedownload(ctx.d); setCtx(null); }} />
           <CtxItem label="Detalhes / Segmentos" onClick={() => { onInspect(ctx.d.id); setCtx(null); }} />
           <div className="my-1 border-t border-line" />
           <CtxItem label="Excluir da lista" danger onClick={() => { api.remove(ctx.d.id, false); setCtx(null); }} />

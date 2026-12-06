@@ -21,6 +21,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 mdm-engine.workspace = true
+mdm-geo.workspace = true
 mdm-torrent.workspace = true
 mdm-tools.workspace = true
 mdm-filedialog = { path = "../filedialog" }

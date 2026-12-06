@@ -120,6 +120,41 @@ export function ProgressWindow({ id }: { id: string }) {
               <span className="num">{active ? eta(d.etaSecs) : ""}</span>
               <span className="text-muted">Capacidade de retomar</span>
               <span>{d.resumable == null ? "—" : d.resumable ? "Sim" : "Não"}</span>
+              {d.server && (
+                <>
+                  <span className="text-muted">Servidor</span>
+                  <span className="flex items-center gap-1.5">
+                    {d.server.flagX != null && d.server.flagY != null && (
+                      <span
+                        className="inline-block h-[15px] w-[20px] shrink-0 rounded-[2px] border border-line/60"
+                        style={{
+                          backgroundImage: "url('/flags.png')",
+                          backgroundSize: "320px auto",
+                          backgroundPosition: `-${(d.server.flagX / 32) * 20}px -${(d.server.flagY / 24) * 15}px`,
+                        }}
+                      />
+                    )}
+                    <span>
+                      {d.server.countryCode
+                        ? (new Intl.DisplayNames(["pt-BR"], { type: "region" }).of(d.server.countryCode) ?? d.server.countryCode)
+                        : "—"}
+                    </span>
+                    {d.server.rttMs != null && (
+                      <span
+                        className={
+                          d.server.rttMs < 80
+                            ? "text-emerald-400"
+                            : d.server.rttMs < 200
+                              ? "text-amber-400"
+                              : "text-rose-400"
+                        }
+                      >
+                        • cerca de {d.server.rttMs} ms ({d.server.rttMs < 80 ? "perto" : d.server.rttMs < 200 ? "médio" : "longe"})
+                      </span>
+                    )}
+                  </span>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -179,7 +214,21 @@ export function ProgressWindow({ id }: { id: string }) {
       </div>
 
       <div className="flex items-center justify-between gap-2">
-        <button className="btn !px-3 !py-1.5 !text-xs" onClick={() => setDetails((v) => !v)}>
+        <button
+          className="btn !px-3 !py-1.5 !text-xs"
+          onClick={async () => {
+            const next = !details;
+            setDetails(next);
+            if (inTauri) {
+              const { getCurrentWindow, LogicalSize } = await import("@tauri-apps/api/window");
+              const win = getCurrentWindow();
+              const size = await win.innerSize();
+              const scale = await win.scaleFactor();
+              const w = Math.max(460, Math.round(size.width / scale));
+              await win.setSize(new LogicalSize(w, next ? 465 : 265)).catch(() => {});
+            }
+          }}
+        >
           {details ? "<< Ocultar detalhes" : "Mostrar detalhes >>"}
         </button>
         <div className="flex gap-2">
@@ -188,7 +237,17 @@ export function ProgressWindow({ id }: { id: string }) {
           ) : d.status !== "completed" ? (
             <button className="btn !px-4 !py-1.5 !text-xs" onClick={() => api.resume(d.id)}>Retomar</button>
           ) : null}
-          <button className="btn !px-4 !py-1.5 !text-xs" onClick={closeWin}>Cancelar</button>
+          <button
+            className="btn !px-4 !py-1.5 !text-xs"
+            onClick={async () => {
+              if (d.status === "downloading" || d.status === "queued") {
+                await api.pause(d.id);
+              }
+              await closeWin();
+            }}
+          >
+            Cancelar
+          </button>
         </div>
       </div>
 

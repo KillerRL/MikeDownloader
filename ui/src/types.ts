@@ -4,6 +4,7 @@ export type Category = "torrent" | "video" | "audio" | "image" | "document" | "a
 
 export interface Segment { start: number; cursor: number; end: number }
 export interface ConnInfo { id: number; downloaded: number; speed: number; status: string }
+export interface ServerInfo { countryCode: string | null; flagX: number | null; flagY: number | null; rttMs: number | null; cdn: string | null }
 
 export interface DownloadRecord {
   id: string;
@@ -34,6 +35,7 @@ export interface DownloadRecord {
   description: string;
   conns: ConnInfo[];
   speedLimitKb: number;
+  server: ServerInfo | null;
 }
 
 export interface Overview {

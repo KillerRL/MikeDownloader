@@ -16,7 +16,7 @@ const mk = (id: string, filename: string, cat: DownloadRecord["category"], total
   id, url: `https://example.com/files/${filename}`, filename, saveDir: mockSettings.downloadDir, filePath: null, category: cat, status,
   totalBytes: total, downloadedBytes: done, speedBps: 0, etaSecs: null, connections: 8, activeConnections: 0, resumable: true,
   segments: [], error: status === "error" ? "Connection reset by server" : null, createdAt: Date.now() / 1000 - 600, completedAt: status === "completed" ? Date.now() / 1000 - 60 : null,
-  kind: "http", torrentHash: null, peersLive: 0, peersSeen: 0, uploadBps: 0, uploadedBytes: 0, videoSelector: null, description: "", conns: [], speedLimitKb: 0,
+  kind: "http", torrentHash: null, peersLive: 0, peersSeen: 0, uploadBps: 0, uploadedBytes: 0, videoSelector: null, description: "", conns: [], speedLimitKb: 0, server: null,
 });
 function seed() {
   if (mock.list.length) return;

@@ -10,9 +10,10 @@ import { SettingsModal } from "./components/SettingsModal";
 import { Sparkline } from "./components/Sidebar";
 import { Toolbar } from "./components/Toolbar";
 import { speed } from "./format";
-import type { Overview, Settings } from "./types";
+import type { DownloadRecord, Overview, Settings } from "./types";
 
 const URL_RE = /^((https?|ftp):\/\/\S+|magnet:\?\S+)$/i;
+type ModalReq = { url: string; mode?: "http" | "video" | "torrent" } | null;
 
 export default function App() {
   const [ov, setOv] = useState<Overview>({ downloads: [], speedHistory: [], totalSpeed: 0 });
@@ -26,7 +27,7 @@ export default function App() {
   const [showInspector, setShowInspector] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [primary, setPrimary] = useState<string | null>(null);
-  const [adding, setAdding] = useState<string | null>(null);
+  const [adding, setAdding] = useState<ModalReq>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [toast, setToast] = useState("");
   const search = useRef<HTMLInputElement>(null);
@@ -84,23 +85,49 @@ export default function App() {
 
   const startSel = () => selected.forEach((id) => api.resume(id));
   const pauseSel = () => selected.forEach((id) => api.pause(id));
-  const deleteSel = () => {
-    selected.forEach((id) => api.remove(id, false));
+  const deleteSel = (withFiles = false) => {
+    selected.forEach((id) => api.remove(id, withFiles));
     setSelected(new Set());
     setPrimary(null);
+  };
+
+  const redownload = async (d: DownloadRecord) => {
+    if (!settings) return;
+    await api.remove(d.id, false);
+    const rec = await api.add({
+      url: d.url,
+      filename: d.filename,
+      saveDir: d.saveDir || settings.downloadDir,
+      connections: d.connections || settings.connections,
+      startNow: true,
+    });
+    if (rec) await api.openProgressWindow(rec.id, rec.filename);
+  };
+
+  const addBatchClipboard = async () => {
+    if (!settings) return;
+    try {
+      const text = await navigator.clipboard.readText();
+      const urls = [...new Set(text.split(/\s+/).filter((u) => /^(https?|ftp):\/\/\S+$/i.test(u)))];
+      if (!urls.length) { notify("Nenhum link encontrado na área de transferência."); return; }
+      for (const u of urls) {
+        await api.add({ url: u, filename: "", saveDir: settings.downloadDir, connections: settings.connections, startNow: true });
+      }
+      notify(`${urls.length} download(s) adicionados.`);
+    } catch { notify("Não foi possível ler a área de transferência."); }
   };
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = (e.target as HTMLElement)?.tagName;
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === "n") { e.preventDefault(); setAdding(""); }
-      else if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); search.current?.focus(); }
+      if (mod && e.key.toLowerCase() === "n") { e.preventDefault(); setAdding({ url: "", mode: "http" }); }
+      else if (mod && (e.key.toLowerCase() === "k" || e.key.toLowerCase() === "f")) { e.preventDefault(); search.current?.focus(); }
       else if (mod && e.key.toLowerCase() === "a" && t !== "INPUT" && t !== "TEXTAREA") {
         e.preventDefault();
         setSelected(new Set(list.map((d) => d.id)));
       } else if (e.key === "Delete" && t !== "INPUT" && t !== "TEXTAREA" && selected.size > 0) {
-        deleteSel();
+        deleteSel(e.shiftKey);
       } else if (e.key === "Escape") {
         setShowInspector(false);
       }
@@ -109,13 +136,13 @@ export default function App() {
       const t = (e.target as HTMLElement)?.tagName;
       if (t === "INPUT" || t === "TEXTAREA") return;
       const text = e.clipboardData?.getData("text")?.trim() ?? "";
-      if (URL_RE.test(text)) setAdding(text);
+      if (URL_RE.test(text)) setAdding({ url: text });
     };
     const over = (e: DragEvent) => e.preventDefault();
     const drop = (e: DragEvent) => {
       e.preventDefault();
       const text = (e.dataTransfer?.getData("text/uri-list") || e.dataTransfer?.getData("text") || "").trim().split("\n")[0];
-      if (URL_RE.test(text)) setAdding(text);
+      if (URL_RE.test(text)) setAdding({ url: text });
     };
     window.addEventListener("keydown", key);
     window.addEventListener("paste", paste);
@@ -137,8 +164,11 @@ export default function App() {
     {
       label: "Tarefas",
       items: [
-        { label: "Novo download…", shortcut: "Ctrl+N", onClick: () => setAdding("") },
-        { label: "Abrir arquivo .torrent…", onClick: async () => { const p = await api.pickTorrentFile(); if (p) setAdding(p); } },
+        { label: "Adicionar novo download…", shortcut: "Ctrl+N", onClick: () => setAdding({ url: "", mode: "http" }) },
+        { label: "Abrir arquivo .torrent…", onClick: async () => { const p = await api.pickTorrentFile(); if (p) setAdding({ url: p, mode: "torrent" }); } },
+        { label: "Adicionar link magnet…", onClick: () => setAdding({ url: "", mode: "torrent" }) },
+        { label: "Baixar vídeo de uma página…", onClick: () => setAdding({ url: "", mode: "video" }) },
+        { label: "Adicionar lote da área de transferência", onClick: addBatchClipboard },
         { sep: true },
         { label: "Opções…", onClick: () => setShowSettings(true) },
       ],
@@ -146,36 +176,44 @@ export default function App() {
     {
       label: "Arquivo",
       items: [
+        { label: "Baixar agora / Retomar", disabled: selected.size === 0, onClick: startSel },
+        { label: "Parar download", disabled: selected.size === 0, onClick: pauseSel },
+        { label: "Baixar novamente", disabled: !selRec, onClick: () => selRec && redownload(selRec) },
+        { sep: true },
         { label: "Abrir arquivo", disabled: !selRec?.filePath, onClick: () => selRec?.filePath && api.openPath(selRec.filePath, false) },
         { label: "Abrir pasta", disabled: !selRec?.filePath, onClick: () => selRec?.filePath && api.openPath(selRec.filePath, true) },
         { label: "Copiar link", disabled: !selRec, onClick: () => selRec && navigator.clipboard?.writeText(selRec.url) },
         { sep: true },
-        { label: "Excluir selecionados", shortcut: "Del", disabled: selected.size === 0, onClick: deleteSel },
+        { label: "Remover", shortcut: "Del", disabled: selected.size === 0, onClick: () => deleteSel(false) },
+        { label: "Remover com arquivos", shortcut: "Shift+Del", disabled: selected.size === 0, onClick: () => deleteSel(true) },
       ],
     },
     {
       label: "Downloads",
       items: [
-        { label: "Iniciar selecionados", disabled: selected.size === 0, onClick: startSel },
-        { label: "Pausar selecionados", disabled: selected.size === 0, onClick: pauseSel },
-        { sep: true },
+        { label: "Pausar tudo", onClick: () => api.pauseAll() },
         { label: "Iniciar fila", onClick: () => api.resumeAll() },
-        { label: "Parar tudo", onClick: () => api.pauseAll() },
-        { label: "Limpar concluídos", disabled: !hasCompleted, onClick: () => api.clearCompleted() },
+        { sep: true },
+        { label: "Excluir todos os concluídos", disabled: !hasCompleted, onClick: () => api.clearCompleted() },
+        { sep: true },
+        { label: "Buscar", shortcut: "Ctrl+F", onClick: () => search.current?.focus() },
+        { label: "Selecionar tudo", shortcut: "Ctrl+A", disabled: list.length === 0, onClick: () => setSelected(new Set(list.map((d) => d.id))) },
+        { sep: true },
+        { label: "Opções…", onClick: () => setShowSettings(true) },
       ],
     },
     {
-      label: "Visualizar",
+      label: "Exibir",
       items: [
-        { label: showTree ? "Ocultar Categorias" : "Mostrar Categorias", onClick: () => setShowTree((v) => !v) },
-        { label: showInspector ? "Ocultar Detalhes" : "Mostrar Detalhes", onClick: () => setShowInspector((v) => !v) },
+        { label: showTree ? "Ocultar categorias" : "Mostrar categorias", onClick: () => setShowTree((v) => !v) },
+        { label: showInspector ? "Ocultar visualização" : "Mostrar visualização", onClick: () => setShowInspector((v) => !v) },
         { sep: true },
         { label: dark ? "Tema Claro" : "Tema Escuro", onClick: toggleTheme },
       ],
     },
     {
       label: "Ajuda",
-      items: [{ label: "Sobre MikeDownloader (GPL-3.0)…", onClick: () => setShowSettings(true) }],
+      items: [{ label: "Sobre o MikeDownloader (GPL-3.0)…", onClick: () => setShowSettings(true) }],
     },
   ];
 
@@ -186,17 +224,21 @@ export default function App() {
         ref={search}
         hasSelection={selected.size > 0}
         hasCompleted={hasCompleted}
+        showPreview={showInspector}
         query={query}
         setQuery={setQuery}
-        onAdd={() => setAdding("")}
+        onAddUrl={() => setAdding({ url: "", mode: "http" })}
+        onAddTorrent={() => setAdding({ url: "", mode: "torrent" })}
+        onAddVideo={() => setAdding({ url: "", mode: "video" })}
         onStartSel={startSel}
         onPauseSel={pauseSel}
         onPauseAll={() => api.pauseAll()}
-        onDeleteSel={deleteSel}
+        onDeleteSel={() => deleteSel(false)}
         onClearCompleted={() => api.clearCompleted()}
         onStartQueue={() => api.resumeAll()}
         onStopQueue={() => api.pauseAll()}
         onSettings={() => setShowSettings(true)}
+        onTogglePreview={() => setShowInspector((v) => !v)}
         onToggleTree={() => setDrawer((v) => !v)}
       />
 
@@ -215,6 +257,7 @@ export default function App() {
           selected={selected}
           onSelect={(ids, p) => { setSelected(ids); setPrimary(p); }}
           onInspect={(id) => { setPrimary(id); setShowInspector(true); }}
+          onRedownload={redownload}
           sortCol={sortCol}
           sortDir={sortDir}
           onSort={onSort}
@@ -236,7 +279,7 @@ export default function App() {
           </button>
           <button
             className={`rounded p-0.5 hover:bg-hover ${showInspector ? "text-accent" : "hover:text-fg"}`}
-            title="Painel de detalhes"
+            title="Visualização"
             onClick={() => setShowInspector((v) => !v)}
           >
             <PanelRight size={13} />
@@ -244,7 +287,9 @@ export default function App() {
         </div>
       </footer>
 
-      {adding !== null && settings && <AddDownloadModal initialUrl={adding} settings={settings} onClose={() => setAdding(null)} onError={notify} />}
+      {adding !== null && settings && (
+        <AddDownloadModal initialUrl={adding.url} initialMode={adding.mode} settings={settings} onClose={() => setAdding(null)} onError={notify} />
+      )}
       {showSettings && settings && <SettingsModal settings={settings} onSave={save} onClose={() => setShowSettings(false)} />}
       {toast && <div className="anim-pop fixed bottom-8 left-1/2 z-[60] -translate-x-1/2 rounded-lg border border-line bg-card px-4 py-2 text-xs shadow-xl">{toast}</div>}
     </div>

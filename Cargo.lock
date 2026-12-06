@@ -5805,6 +5805,7 @@ dependencies = [
  "dirs 7.0.0",
  "mdm-engine",
  "mdm-filedialog",
+ "mdm-geo",
  "mdm-tools",
  "mdm-torrent",
  "open",

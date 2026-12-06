@@ -38,6 +38,16 @@ pub struct Segment {
     pub end: u64,
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerInfo {
+    pub country_code: Option<String>,
+    pub flag_x: Option<u32>,
+    pub flag_y: Option<u32>,
+    pub rtt_ms: Option<u64>,
+    pub cdn: Option<String>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConnInfo {
@@ -78,6 +88,7 @@ pub struct Record {
     pub description: String,
     pub conns: Vec<ConnInfo>,
     pub speed_limit_kb: u64,
+    pub server: Option<ServerInfo>,
 }
 
 impl Default for Record {
@@ -111,6 +122,7 @@ impl Default for Record {
             description: String::new(),
             conns: Vec::new(),
             speed_limit_kb: 0,
+            server: None,
         }
     }
 }
@@ -833,6 +845,16 @@ impl Manager {
                 r.downloaded_bytes = snap.downloaded;
                 r.total_bytes = snap.size.or(r.total_bytes);
                 r.resumable = snap.resumable;
+                if let Some(srv) = &snap.server {
+                    let geo = srv.ip.and_then(mdm_geo::country);
+                    r.server = Some(ServerInfo {
+                        country_code: geo.map(|c| c.code().to_string()),
+                        flag_x: geo.and_then(|c| c.flag_cell()).map(|(x, _)| x),
+                        flag_y: geo.and_then(|c| c.flag_cell()).map(|(_, y)| y),
+                        rtt_ms: srv.rtt.map(|d| d.as_millis() as u64),
+                        cdn: srv.cdn.map(str::to_string),
+                    });
+                }
                 if let Some(f) = &snap.file {
                     r.file_path = Some(f.to_string_lossy().into_owned());
                     if let Some(n) = f.file_name().and_then(|n| n.to_str()) {
