@@ -216,7 +216,24 @@ fn main() {
                     }
                 }
             });
-            let _ = app.get_webview_window("main");
+            eprintln!("[mikedownloader] setup windows: {:?}", app.webview_windows().keys().collect::<Vec<_>>());
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show();
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            } else if let Err(e) = tauri::WebviewWindowBuilder::new(
+                app,
+                "main",
+                tauri::WebviewUrl::App("index.html".into()),
+            )
+            .title("MikeDownloader")
+            .inner_size(1180.0, 760.0)
+            .min_inner_size(520.0, 520.0)
+            .center()
+            .build()
+            {
+                eprintln!("[mikedownloader] window build error: {e}");
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
