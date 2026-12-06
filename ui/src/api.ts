@@ -10,13 +10,13 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
 }
 
 /* ---------- Browser preview mock (outside Tauri) ---------- */
-let mockSettings: Settings = { downloadDir: "C:\\Users\\you\\Downloads", connections: 8, maxConcurrent: 3, speedLimitKb: 0, theme: "dark" };
+let mockSettings: Settings = { downloadDir: "C:\\Users\\you\\Downloads", connections: 8, maxConcurrent: 3, speedLimitKb: 0, theme: "dark", categoryDirs: {} };
 const mock: { list: DownloadRecord[]; hist: number[]; listeners: Set<Listener> } = { list: [], hist: Array(60).fill(0), listeners: new Set() };
 const mk = (id: string, filename: string, cat: DownloadRecord["category"], total: number, done: number, status: DownloadRecord["status"]): DownloadRecord => ({
   id, url: `https://example.com/files/${filename}`, filename, saveDir: mockSettings.downloadDir, filePath: null, category: cat, status,
   totalBytes: total, downloadedBytes: done, speedBps: 0, etaSecs: null, connections: 8, activeConnections: 0, resumable: true,
   segments: [], error: status === "error" ? "Connection reset by server" : null, createdAt: Date.now() / 1000 - 600, completedAt: status === "completed" ? Date.now() / 1000 - 60 : null,
-  kind: "http", torrentHash: null, peersLive: 0, peersSeen: 0, uploadBps: 0, uploadedBytes: 0, videoSelector: null,
+  kind: "http", torrentHash: null, peersLive: 0, peersSeen: 0, uploadBps: 0, uploadedBytes: 0, videoSelector: null, description: "",
 });
 function seed() {
   if (mock.list.length) return;
@@ -81,9 +81,9 @@ export const api = {
     const name = decodeURIComponent(url.split("?")[0].split("/").pop() || "download");
     return { url, filename: name, size: 48_000_000, category: "other", webPage: false };
   },
-  async add(a: { url: string; filename: string; saveDir: string; connections: number; startNow: boolean }): Promise<void> {
+  async add(a: { url: string; filename: string; saveDir: string; connections: number; startNow: boolean; category?: string; description?: string }): Promise<void> {
     if (inTauri) { await call("add_download", a); return; }
-    mock.list = [{ ...mk(String(Date.now()), a.filename || "download", "other", 48e6, 0, a.startNow ? "downloading" : "paused"), url: a.url, connections: a.connections }, ...mock.list];
+    mock.list = [{ ...mk(String(Date.now()), a.filename || "download", (a.category as DownloadRecord["category"]) || "other", 48e6, 0, a.startNow ? "downloading" : "paused"), url: a.url, connections: a.connections, description: a.description ?? "" }, ...mock.list];
     emit();
   },
   async pause(id: string) { if (inTauri) await call("pause_download", { id }); else this.patch(id, "paused"); },

@@ -244,7 +244,7 @@ export default function App() {
         </div>
       </footer>
 
-      {adding !== null && settings && <AddDownloadModal initialUrl={adding} settings={settings} onClose={() => setAdding(null)} onError={notify} />}
+      {adding !== null && settings && <AddDownloadModal initialUrl={adding} settings={settings} onSettingsSaved={setSettings} onClose={() => setAdding(null)} onError={notify} />}
       {showSettings && settings && <SettingsModal settings={settings} onSave={save} onClose={() => setShowSettings(false)} />}
       {toast && <div className="anim-pop fixed bottom-8 left-1/2 z-[60] -translate-x-1/2 rounded-lg border border-line bg-card px-4 py-2 text-xs shadow-xl">{toast}</div>}
     </div>

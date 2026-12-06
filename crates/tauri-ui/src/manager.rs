@@ -66,6 +66,7 @@ pub struct Record {
     pub upload_bps: u64,
     pub uploaded_bytes: u64,
     pub video_selector: Option<String>,
+    pub description: String,
 }
 
 impl Default for Record {
@@ -96,6 +97,7 @@ impl Default for Record {
             upload_bps: 0,
             uploaded_bytes: 0,
             video_selector: None,
+            description: String::new(),
         }
     }
 }
@@ -109,6 +111,7 @@ pub struct Settings {
     /// KB/s per download, 0 = unlimited.
     pub speed_limit_kb: u64,
     pub theme: String,
+    pub category_dirs: HashMap<String, String>,
 }
 
 impl Default for Settings {
@@ -122,6 +125,7 @@ impl Default for Settings {
             max_concurrent: 3,
             speed_limit_kb: 0,
             theme: "dark".into(),
+            category_dirs: HashMap::new(),
         }
     }
 }
@@ -389,7 +393,16 @@ impl Manager {
 
     // ------------------------------------------------------------------ HTTP
 
-    pub fn add(&self, url: &str, filename: &str, save_dir: &str, connections: u32, start: bool) -> Result<Record, String> {
+    pub fn add(
+        &self,
+        url: &str,
+        filename: &str,
+        save_dir: &str,
+        connections: u32,
+        start: bool,
+        category: Option<&str>,
+        description: &str,
+    ) -> Result<Record, String> {
         let parsed = url::Url::parse(url.trim()).map_err(|e| e.to_string())?;
         if !mdm_engine::supported(&parsed) {
             return Err("Unsupported address (http, https and ftp only)".into());
@@ -404,8 +417,13 @@ impl Manager {
         } else {
             filename.trim().to_string()
         };
-        let mut rec = blank(Kind::Http, parsed.as_str(), &filename, save_dir, category_for(&filename));
+        let cat = category
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+            .unwrap_or_else(|| category_for(&filename));
+        let mut rec = blank(Kind::Http, parsed.as_str(), &filename, save_dir, cat);
         rec.connections = connections.clamp(1, 64);
+        rec.description = description.trim().to_string();
         let id = rec.id.clone();
         self.insert(rec.clone());
         if start {
@@ -1003,11 +1021,11 @@ mod tests {
     async fn add_paused_then_remove() {
         let dir = tempfile::tempdir().unwrap();
         let m = Manager::load(dir.path());
-        let r = m.add("https://example.com/f/file.zip", "", "C:/tmp", 4, false).unwrap();
+        let r = m.add("https://example.com/f/file.zip", "", "C:/tmp", 4, false, None, "").unwrap();
         assert_eq!(r.filename, "file.zip");
         assert_eq!(r.category, "archive");
         assert_eq!(m.overview().downloads[0].status, Status::Paused);
-        assert!(m.add("magnet:?xt=1", "", "C:/tmp", 4, false).is_err());
+        assert!(m.add("magnet:?xt=1", "", "C:/tmp", 4, false, None, "").is_err());
         m.remove(&r.id, false).await;
         assert!(m.overview().downloads.is_empty());
     }
@@ -1023,6 +1041,8 @@ mod tests {
                 &dir.path().to_string_lossy(),
                 4,
                 true,
+                None,
+                "",
             )
             .unwrap();
         assert_eq!(r.status, Status::Downloading);

@@ -30,6 +30,7 @@ export interface DownloadRecord {
   uploadBps: number;
   uploadedBytes: number;
   videoSelector: string | null;
+  description: string;
 }
 
 export interface Overview {
@@ -44,6 +45,7 @@ export interface Settings {
   maxConcurrent: number;
   speedLimitKb: number;
   theme: "dark" | "light" | "system";
+  categoryDirs: Record<string, string>;
 }
 
 export interface ProbeOut {

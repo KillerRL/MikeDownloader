@@ -43,6 +43,7 @@ export function InspectorPanel({ d, onClose }: { d: DownloadRecord; onClose: () 
         <Row k="Retomável" v={d.resumable == null ? "—" : d.resumable ? "Sim" : "Não"} />
         <Row k="Link" v={d.url} />
         <Row k="Arquivo" v={d.filePath ?? d.saveDir} />
+        {d.description && <Row k="Descrição" v={d.description} />}
         {d.error && <Row k="Erro" v={<span className="text-err">{d.error}</span>} />}
       </div>
     </aside>

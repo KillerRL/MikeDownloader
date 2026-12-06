@@ -36,6 +36,7 @@ async fn probe_url(url: String) -> Result<ProbeOut, String> {
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn add_download(
     handle: tauri::AppHandle,
     app: State<'_, App>,
@@ -44,8 +45,18 @@ async fn add_download(
     save_dir: String,
     connections: u32,
     start_now: bool,
+    category: Option<String>,
+    description: Option<String>,
 ) -> Result<Record, String> {
-    let r = app.mgr.add(&url, &filename, &save_dir, connections, start_now);
+    let r = app.mgr.add(
+        &url,
+        &filename,
+        &save_dir,
+        connections,
+        start_now,
+        category.as_deref(),
+        description.as_deref().unwrap_or(""),
+    );
     app.touch();
     let _ = handle.emit("downloads:state", app.mgr.overview());
     r
